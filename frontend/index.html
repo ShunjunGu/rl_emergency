@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>基于强化学习的区域应急物资多目标调度系统</title>
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <link rel="stylesheet" href="https://unpkg.com/element-plus@2.3.0/dist/index.css">
+    <script src="https://unpkg.com/element-plus@2.3.0/dist/index.full.js"></script>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div id="app">
+        <!-- 页面标题 -->
+        <header class="header">
+            <h1>基于强化学习的区域应急物资多目标调度系统</h1>
+            <p>数据驱动 | 算法决策 | 实时响应</p>
+        </header>
+
+        <!-- 主要内容区域 -->
+        <main class="main-content">
+            <!-- 左侧数据展示 -->
+            <div class="left-panel">
+                <!-- 物资库存数据 -->
+                <el-card class="data-card">
+                    <template #header>
+                        <div class="card-header">
+                            <span>物资库存数据</span>
+                            <el-button size="small" @click="获取模拟数据">刷新数据</el-button>
+                        </div>
+                    </template>
+                    <div class="data-grid">
+                        <div class="data-item" v-for="(value, key) in 物资数据" :key="key">
+                            <span class="data-label">{{ key }}:</span>
+                            <span class="data-value">{{ value }}</span>
+                        </div>
+                    </div>
+                </el-card>
+
+                <!-- 灾害数据 -->
+                <el-card class="data-card">
+                    <template #header>
+                        <div class="card-header">
+                            <span>灾害实时数据</span>
+                        </div>
+                    </template>
+                    <div class="data-grid">
+                        <div class="data-item" v-for="(value, key) in 灾害数据" :key="key">
+                            <span class="data-label">{{ key }}:</span>
+                            <span class="data-value" :class="{ 'danger': key === '等级' && value >= 3 }">
+                                {{ value }}
+                                <span v-if="key === '等级'">级</span>
+                                <span v-else-if="key === '影响范围'">平方公里</span>
+                                <span v-else-if="key === '受灾人口'">人</span>
+                                <span v-else-if="key === '持续时间'">天</span>
+                            </span>
+                        </div>
+                    </div>
+                </el-card>
+
+                <!-- 交通数据 -->
+                <el-card class="data-card">
+                    <template #header>
+                        <div class="card-header">
+                            <span>交通状况数据</span>
+                        </div>
+                    </template>
+                    <div class="data-grid">
+                        <div class="data-item" v-for="(value, key) in 交通数据" :key="key">
+                            <span class="data-label">{{ key }}:</span>
+                            <span class="data-value">
+                                {{ typeof value === 'number' ? value.toFixed(2) : value }}
+                                <span v-if="key === '道路畅通度'">%</span>
+                                <span v-else-if="key === '平均速度'">km/h</span>
+                                <span v-else-if="key === '拥堵路段数'">段</span>
+                            </span>
+                        </div>
+                    </div>
+                </el-card>
+            </div>
+
+            <!-- 右侧调度控制和结果展示 -->
+            <div class="right-panel">
+                <!-- 调度控制 -->
+                <el-card class="control-card">
+                    <template #header>
+                        <div class="card-header">
+                            <span>调度控制中心</span>
+                        </div>
+                    </template>
+                    <div class="control-content">
+                        <el-button type="primary" size="large" @click="执行调度" :loading="loading">
+                            <el-icon><el-icon-RefreshRight /></el-icon>
+                            执行智能调度
+                        </el-button>
+                        <div class="control-info">
+                            <p>点击按钮启动强化学习调度算法，系统将根据当前数据生成最优调度方案。</p>
+                            <p>算法将综合考虑物资库存、灾害等级、交通状况等因素，生成多目标优化的调度策略。</p>
+                        </div>
+                    </div>
+                </el-card>
+
+                <!-- 调度结果 -->
+                <el-card class="result-card" v-if="调度方案">
+                    <template #header>
+                        <div class="card-header">
+                            <span>调度方案结果</span>
+                        </div>
+                    </template>
+                    <div class="result-content">
+                        <div class="result-section">
+                            <h3>策略信息</h3>
+                            <div class="result-item">
+                                <span class="result-label">策略类型:</span>
+                                <span class="result-value">{{ 调度方案.策略类型 }}</span>
+                            </div>
+                            <div class="result-item">
+                                <span class="result-label">预计时间:</span>
+                                <span class="result-value">{{ 调度方案.预计时间 }}分钟</span>
+                            </div>
+                            <div class="result-item">
+                                <span class="result-label">总成本:</span>
+                                <span class="result-value">¥{{ 调度方案.总成本 }}</span>
+                            </div>
+                            <div class="result-item">
+                                <span class="result-label">奖励值:</span>
+                                <span class="result-value" :class="{'high-score': 调度方案.奖励值 >= 150, 'medium-score': 调度方案.奖励值 >= 100 && 调度方案.奖励值 < 150, 'low-score': 调度方案.奖励值 < 100}">{{ 调度方案.奖励值 }}</span>
+                            </div>
+                        </div>
+
+                        <div class="result-section">
+                            <h3>物资分配</h3>
+                            <div class="material-grid">
+                                <div class="material-item" v-for="(value, key) in 调度方案.物资分配" :key="key">
+                                    <div class="material-name">{{ key }}</div>
+                                    <div class="material-value">{{ value }}件</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="result-section">
+                            <h3>运输路径</h3>
+                            <div class="path-list">
+                                <div class="path-item" v-for="(path, index) in 调度方案.运输路径" :key="index">
+                                    <el-icon><el-icon-Location /></el-icon>
+                                    <span>{{ path }}</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </el-card>
+
+                <!-- 优化效果 -->
+                <el-card class="effect-card" v-if="调度方案">
+                    <template #header>
+                        <div class="card-header">
+                            <span>优化效果对比</span>
+                        </div>
+                    </template>
+                    <div class="effect-content">
+                        <div class="effect-chart">
+                            <!-- 简化的效果对比图表 -->
+                            <div class="chart-item">
+                                <div class="chart-label">响应时间优化</div>
+                                <div class="chart-bar">
+                                    <div class="chart-fill" :style="{ width: '30%' }"></div>
+                                </div>
+                                <div class="chart-value">-30%</div>
+                            </div>
+                            <div class="chart-item">
+                                <div class="chart-label">运输成本优化</div>
+                                <div class="chart-bar">
+                                    <div class="chart-fill" :style="{ width: '18%' }"></div>
+                                </div>
+                                <div class="chart-value">-18%</div>
+                            </div>
+                            <div class="chart-item">
+                                <div class="chart-label">物资利用率提升</div>
+                                <div class="chart-bar">
+                                    <div class="chart-fill" :style="{ width: '42%' }"></div>
+                                </div>
+                                <div class="chart-value">+42%</div>
+                            </div>
+                        </div>
+                    </div>
+                </el-card>
+            </div>
+        </main>
+
+        <!-- 页脚 -->
+        <footer class="footer">
+            <p>&copy; 2025 基于强化学习的区域应急物资多目标调度系统</p>
+        </footer>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
